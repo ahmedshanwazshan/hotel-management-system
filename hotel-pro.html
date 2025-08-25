@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Management Pro - Offline/Online Dashboard</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#2d2d2d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Hotel Pro">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+        
+        .dashboard-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: #2d2d2d;
+            padding: 1.5rem 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 100;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            padding: 0 1.5rem;
+            margin-bottom: 2rem;
+            color: #fff;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        
+        .logo i {
+            margin-right: 0.75rem;
+            color: #ff6b35;
+            font-size: 1.5rem;
+        }
+        
+        .status-indicator {
+            position: absolute;
+            top: 1rem;
+            right: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.online {
+            background: #10b981;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .nav-menu {
+            list-style: none;
+        }
+        
+        .nav-item {
+            margin-bottom: 0.5rem;
+        }
+        
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1.5rem;
+            color: #b3b3b3;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .nav-link:hover,
+        .nav-link.active {
+            background: #ff6b35;
+            color: white;
+        }
+        
+        .nav-link i {
+            margin-right: 0.75rem;
+            width: 16px;
+            text-align: center;
+        }
+        
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            margin-left: 250px;
+            background: #1a1a1a;
+        }
+        
+        /* Header */
+        .header {
+            background: #2d2d2d;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #3a3a3a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            font-size: 1.5rem;
+            color: #fff;
+        }
+        
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: #1a1a1a;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+        
+        .sync-status.synced {
+            color: #10b981;
+        }
+        
+        .sync-status.syncing {
+            color: #f59e0b;
+        }
+        
+        .sync-status.error {
+            color: #ef4444;
+        }
+        
+        /* Content Area */
+        .content {
+            padding: 2rem;
+        }
+        
+        /* Stats Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: #2d2d2d;
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid #3a3a3a;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--accent-color);
+        }
+        
+        .stat-card.revenue { --accent-color: #10b981; }
+        .stat-card.occupancy { --accent-color: #3b82f6; }
+        .stat-card.bookings { --accent-color: #f59e0b; }
+        .stat-card.guests { --accent-color: #8b5cf6; }
+        
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .stat-title {
+            color: #b3b3b3;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        
+        .stat-icon {
+            color: var(--accent-color);
+            font-size: 1.2rem;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-change {
+            font-size: 0.8rem;
+            color: #10b981;
+        }
+        
+        /* Room Status Grid */
+        .rooms-section {
+            background: #2d2d2d;
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid #3a3a3a;
+            margin-bottom: 2rem;
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #fff;
+        }
+        
+        .room-controls {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            background: #ff6b35;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .btn:hover {
+            background: #e55a2b;
+            transform: translateY(-1px);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: #6b7280;
+        }
+        
+        .btn-secondary:hover {
+            background: #5b616b;
+        }
+        
+        .btn-success {
+            background: #10b981;
+        }
+        
+        .btn-success:hover {
+            background: #059669;
+        }
+        
+        .rooms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+        
+        .room-card {
+            aspect-ratio: 1;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+            position: relative;
+        }
+        
+        .room-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        
+        .room-card.vacant {
+            background: #10b981;
+            color: white;
+        }
+        
+        .room-card.occupied {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .room-card.dirty {
+            background: #f59e0b;
+            color: white;
+        }
+        
+        .room-card.maintenance {
+            background: #6b7280;
+            color: white;
+        }
+        
+        .room-number {
+            font-size: 1.1rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .room-category {
+            font-size: 0.7rem;
+            opacity: 0.8;
+        }
+        
+        .room-guest {
+            position: absolute;
+            bottom: 2px;
+            left: 2px;
+            font-size: 0.6rem;
+            opacity: 0.9;
+        }
+        
+        /* Settings Panel */
+        .settings-panel {
+            background: #2d2d2d;
+            border-radius: 12px;
+            padding: 2rem;
+            border: 1px solid #3a3a3a;
+            margin-bottom: 2rem;
+            display: none;
+        }
+        
+        .settings-panel.active {
+            display: block;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #fff;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            font-size: 1rem;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: #ff6b35;
+            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+        }
+        
+        .sync-log {
+            background: #1a1a1a;
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid #3a3a3a;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.8rem;
+            margin-top: 1rem;
+        }
+        
+        .log-entry {
+            margin-bottom: 0.5rem;
+        }
+        
+        .log-entry.success {
+            color: #10b981;
+        }
+        
+        .log-entry.error {
+            color: #ef4444;
+        }
+        
+        .log-entry.info {
+            color: #3b82f6;
+        }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+        }
+        
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: #2d2d2d;
+            border-radius: 12px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            border: 1px solid #3a3a3a;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .modal-title {
+            color: #fff;
+            font-size: 1.2rem;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            color: #b3b3b3;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #10b981;
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 1100;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+        }
+        
+        .toast.show {
+            transform: translateX(0);
+        }
+        
+        .toast.error {
+            background: #ef4444;
+        }
+        
+        .toast.warning {
+            background: #f59e0b;
+        }
+        
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #3a3a3a;
+            border-radius: 50%;
+            border-top-color: #ff6b35;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+            }
+            
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .room-controls {
+                justify-content: center;
+            }
+            
+            .rooms-grid {
+                grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="status-indicator">
+                <div class="status-dot" id="connection-status"></div>
+                <span id="connection-text">Offline</span>
+            </div>
+            
+            <div class="logo">
+                <i class="fas fa-hotel"></i>
+                <span>HotelPro</span>
+            </div>
+            <nav>
+                <ul class="nav-menu">
+                    <li class="nav-item">
+                        <a href="#" class="nav-link active" data-page="dashboard">
+                            <i class="fas fa-th-large"></i>
+                            Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#" class="nav-link" data-page="rooms">
+                            <i class="fas fa-bed"></i>
+                            Rooms
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#" class="nav-link" data-page="settings">
+                            <i class="fas fa-cog"></i>
+                            Settings & Sync
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <h1 id="page-title">Hotel Management Dashboard</h1>
+                <div class="header-right">
+                    <div class="sync-status" id="sync-status">
+                        <i class="fas fa-save"></i>
+                        <span>Local Data</span>
+                    </div>
+                    <div style="color: #b3b3b3;">Shanwaz Ahmed</div>
+                </div>
+            </header>
+
+            <!-- Content -->
+            <div class="content" id="main-content">
+                <!-- Dashboard Stats -->
+                <div class="stats-grid">
+                    <div class="stat-card revenue">
+                        <div class="stat-header">
+                            <span class="stat-title">Monthly Revenue</span>
+                            <i class="fas fa-dollar-sign stat-icon"></i>
+                        </div>
+                        <div class="stat-value" id="revenue-value">৳0</div>
+                        <div class="stat-change">Live calculation</div>
+                    </div>
+                    
+                    <div class="stat-card occupancy">
+                        <div class="stat-header">
+                            <span class="stat-title">Occupancy Rate</span>
+                            <i class="fas fa-chart-line stat-icon"></i>
+                        </div>
+                        <div class="stat-value" id="occupancy-rate">0%</div>
+                        <div class="stat-change">Real-time</div>
+                    </div>
+                    
+                    <div class="stat-card bookings">
+                        <div class="stat-header">
+                            <span class="stat-title">Total Rooms</span>
+                            <i class="fas fa-bed stat-icon"></i>
+                        </div>
+                        <div class="stat-value">28</div>
+                        <div class="stat-change">5 Categories</div>
+                    </div>
+                    
+                    <div class="stat-card guests">
+                        <div class="stat-header">
+                            <span class="stat-title">Occupied Rooms</span>
+                            <i class="fas fa-user-check stat-icon"></i>
+                        </div>
+                        <div class="stat-value" id="occupied-count">0</div>
+                        <div class="stat-change">Active guests</div>
+                    </div>
+                </div>
+
+                <!-- Rooms Section -->
+                <div class="rooms-section">
+                    <div class="section-header">
+                        <h3 class="section-title">Live Room Status - 28 Rooms</h3>
+                        <div class="room-controls">
+                            <button class="btn" onclick="saveToLocal()">
+                                <i class="fas fa-save"></i>
+                                Save Local
+                            </button>
+                            <button class="btn btn-success" onclick="syncWithGoogle()" id="sync-btn">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                Sync Google
+                            </button>
+                            <button class="btn btn-secondary" onclick="loadFromGoogle()" id="load-btn">
+                                <i class="fas fa-cloud-download-alt"></i>
+                                Load Google
+                            </button>
+                        </div>
+                    </div>
+                    <div class="rooms-grid" id="rooms-grid">
+                        <!-- Rooms populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Settings Panel -->
+                <div class="settings-panel" id="settings-panel">
+                    <h3 class="section-title" style="margin-bottom: 2rem;">
+                        <i class="fas fa-cog"></i> Google Sheets Integration Settings
+                    </h3>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Google Apps Script Web App URL</label>
+                        <input type="url" class="form-input" id="sheets-url" 
+                               placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec">
+                        <small style="color: #b3b3b3; margin-top: 0.5rem; display: block;">
+                            Deploy the provided Google Apps Script and paste the web app URL here
+                        </small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Hotel Information</label>
+                        <input type="text" class="form-input" id="hotel-name" 
+                               placeholder="Hotel Name" value="Grand Palace Hotel">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Auto-Sync Interval</label>
+                        <select class="form-input" id="sync-interval">
+                            <option value="0">Manual Only</option>
+                            <option value="5">Every 5 minutes</option>
+                            <option value="15" selected>Every 15 minutes</option>
+                            <option value="30">Every 30 minutes</option>
+                            <option value="60">Every hour</option>
+                        </select>
+                    </div>
+                    
+                    <div style="display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;">
+                        <button class="btn" onclick="saveSettings()">
+                            <i class="fas fa-save"></i>
+                            Save Settings
+                        </button>
+                        <button class="btn btn-secondary" onclick="testConnection()">
+                            <i class="fas fa-wifi"></i>
+                            Test Connection
+                        </button>
+                        <button class="btn btn-secondary" onclick="exportData()">
+                            <i class="fas fa-download"></i>
+                            Export Data
+                        </button>
+                        <button class="btn btn-secondary" onclick="importData()">
+                            <i class="fas fa-upload"></i>
+                            Import Data
+                        </button>
+                    </div>
+
+                    <!-- Sync Log -->
+                    <h4 style="color: #fff; margin-bottom: 1rem;">Sync Activity Log</h4>
+                    <div class="sync-log" id="sync-log">
+                        <div class="log-entry info">System initialized - Local storage ready</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Room Modal -->
+    <div class="modal" id="room-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modal-title">Room Management</h3>
+                <button class="close-btn" onclick="closeModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <span id="toast-message">Message</span>
+    </div>
+
+    <script>
+        class HotelManagementPro {
+            constructor() {
+                this.rooms = [];
+                this.settings = {};
+                this.syncInterval = null;
+                this.isOnline = navigator.onLine;
+                this.init();
+            }
+            
+            async init() {
+                console.log('🏨 Hotel Management Pro - Initializing...');
+                this.initializeRooms();
+                this.loadFromLocal();
+                this.loadSettings();
+                this.setupEventListeners();
+                this.renderRooms();
+                this.updateStats();
+                this.updateConnectionStatus();
+                this.setupAutoSync();
+                this.showToast('Hotel Management Pro Ready! 28 rooms loaded.', 'success');
+            }
+            
+            initializeRooms() {
+                this.rooms = [
+                    // Fountain Deluxe - ৳3,500 (11 rooms)
+                    {number: '301', category: 'Fountain Deluxe', rate: 3500, status: 'occupied', guest: 'John Smith'},
+                    {number: '304', category: 'Fountain Deluxe', rate: 3500, status: 'vacant'},
+                    {number: '305', category: 'Fountain Deluxe', rate: 3500, status: 'vacant'},
+                    {number: '401', category: 'Fountain Deluxe', rate: 3500, status: 'occupied', guest: 'Sarah Wilson'},
+                    {number: '405', category: 'Fountain Deluxe', rate: 3500, status: 'dirty'},
+                    {number: '406', category: 'Fountain Deluxe', rate: 3500, status: 'vacant'},
+                    {number: '410', category: 'Fountain Deluxe', rate: 3500, status: 'vacant'},
+                    {number: '501', category: 'Fountain Deluxe', rate: 3500, status: 'occupied', guest: 'Ahmed Ali'},
+                    {number: '505', category: 'Fountain Deluxe', rate: 3500, status: 'vacant'},
+                    {number: '506', category: 'Fountain Deluxe', rate: 3500, status: 'vacant'},
+                    {number: '510', category: 'Fountain Deluxe', rate: 3500, status: 'vacant'},
+                    
+                    // Premium Deluxe - ৳4,000 (10 rooms)
+                    {number: '306', category: 'Premium Deluxe', rate: 4000, status: 'occupied', guest: 'Lisa Chen'},
+                    {number: '307', category: 'Premium Deluxe', rate: 4000, status: 'vacant'},
+                    {number: '308', category: 'Premium Deluxe', rate: 4000, status: 'dirty'},
+                    {number: '402', category: 'Premium Deluxe', rate: 4000, status: 'vacant'},
+                    {number: '403', category: 'Premium Deluxe', rate: 4000, status: 'occupied', guest: 'David Brown'},
+                    {number: '404', category: 'Premium Deluxe', rate: 4000, status: 'vacant'},
+                    {number: '407', category: 'Premium Deluxe', rate: 4000, status: 'vacant'},
+                    {number: '408', category: 'Premium Deluxe', rate: 4000, status: 'occupied', guest: 'Emma Davis'},
+                    {number: '409', category: 'Premium Deluxe', rate: 4000, status: 'vacant'},
+                    {number: '509', category: 'Premium Deluxe', rate: 4000, status: 'vacant'},
+                    
+                    // Superior Deluxe - ৳4,500 (1 room)
+                    {number: '302', category: 'Superior Deluxe', rate: 4500, status: 'vacant'},
+                    
+                    // Twin Deluxe - ৳5,500 (5 rooms)
+                    {number: '502', category: 'Twin Deluxe', rate: 5500, status: 'occupied', guest: 'Michael Johnson'},
+                    {number: '503', category: 'Twin Deluxe', rate: 5500, status: 'vacant'},
+                    {number: '504', category: 'Twin Deluxe', rate: 5500, status: 'vacant'},
+                    {number: '507', category: 'Twin Deluxe', rate: 5500, status: 'vacant'},
+                    {number: '508', category: 'Twin Deluxe', rate: 5500, status: 'dirty'},
+                    
+                    // Royal Suite - ৳8,500 (1 room)
+                    {number: '303', category: 'Royal Suite', rate: 8500, status: 'occupied', guest: 'Robert Martinez'}
+                ];
+            }
+            
+            setupEventListeners() {
+                // Online/Offline detection
+                window.addEventListener('online', () => {
+                    this.isOnline = true;
+                    this.updateConnectionStatus();
+                    this.showToast('Back online! Ready to sync with Google Sheets.', 'success');
+                });
+                
+                window.addEventListener('offline', () => {
+                    this.isOnline = false;
+                    this.updateConnectionStatus();
+                    this.showToast('You\'re offline. Changes will be saved locally.', 'warning');
+                });
+                
+                // Navigation
+                document.querySelectorAll('.nav-link').forEach(link => {
+                    link.addEventListener('click', (e) => this.handleNavigation(e));
+                });
+                
+                // Auto-save on page close
+                window.addEventListener('beforeunload', () => {
+                    this.saveToLocal();
+                });
+                
+                // Periodic auto-save
+                setInterval(() => this.saveToLocal(), 30000);
+            }
+            
+            handleNavigation(e) {
+                e.preventDefault();
+                
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                e.currentTarget.classList.add('active');
+                
+                const page = e.currentTarget.dataset.page;
+                const titles = {
+                    'dashboard': 'Hotel Management Dashboard',
+                    'rooms': 'Room Management',
+                    'settings': 'Settings & Google Sync'
+                };
+                
+                document.getElementById('page-title').textContent = titles[page] || 'Dashboard';
+                
+                const settingsPanel = document.getElementById('settings-panel');
+                if (page === 'settings') {
+                    settingsPanel.classList.add('active');
+                    this.loadSettingsUI();
+                } else {
+                    settingsPanel.classList.remove('active');
+                }
+            }
+            
+            renderRooms() {
+                const grid = document.getElementById('rooms-grid');
+                if (!grid) return;
+                
+                grid.innerHTML = '';
+                
+                this.rooms.forEach(room => {
+                    const roomCard = document.createElement('div');
+                    roomCard.className = `room-card ${room.status}`;
+                    roomCard.onclick = () => this.handleRoomClick(room);
+                    
+                    roomCard.innerHTML = `
+                        <div class="room-number">${room.number}</div>
+                        <div class="room-category">${room.category.split(' ')[0]}</div>
+                        ${room.guest ? `<div class="room-guest">${room.guest.split(' ')[0]}</div>` : ''}
+                    `;
+                    
+                    roomCard.title = `Room ${room.number} - ${room.category} - ৳${room.rate.toLocaleString()}/night\nStatus: ${room.status.toUpperCase()}${room.guest ? ` (${room.guest})` : ''}`;
+                    
+                    grid.appendChild(roomCard);
+                });
+            }
+            
+            handleRoomClick(room) {
+                const modal = document.getElementById('room-modal');
+                const title = document.getElementById('modal-title');
+                const body = document.getElementById('modal-body');
+                
+                title.textContent = `Room ${room.number} - ${room.category}`;
+                
+                let content = `
+                    <div style="margin-bottom: 1.5rem;">
+                        <p style="color: #b3b3b3; margin-bottom: 0.5rem;">Rate: ৳${room.rate.toLocaleString()}/night</p>
+                        <p style="color: #b3b3b3; margin-bottom: 0.5rem;">Status: <span style="color: ${this.getStatusColor(room.status)}; font-weight: bold;">${room.status.toUpperCase()}</span></p>
+                        ${room.guest ? `<p style="color: #b3b3b3; margin-bottom: 0.5rem;">Guest: ${room.guest}</p>` : ''}
+                    </div>
+                    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                `;
+                
+                if (room.status === 'vacant') {
+                    content += `<button class="btn" onclick="hotelPro.checkInGuest('${room.number}')">
+                        <i class="fas fa-sign-in-alt"></i> Check In
+                    </button>`;
+                }
+                
+                if (room.status === 'occupied') {
+                    content += `<button class="btn" onclick="hotelPro.checkOutGuest('${room.number}')">
+                        <i class="fas fa-sign-out-alt"></i> Check Out
+                    </button>`;
+                }
+                
+                if (room.status === 'dirty') {
+                    content += `<button class="btn btn-success" onclick="hotelPro.markClean('${room.number}')">
+                        <i class="fas fa-broom"></i> Mark Clean
+                    </button>`;
+                }
+                
+                content += `<button class="btn btn-secondary" onclick="hotelPro.closeModal()">Close</button></div>`;
+                
+                body.innerHTML = content;
+                modal.classList.add('active');
+            }
+            
+            getStatusColor(status) {
+                const colors = {
+                    'vacant': '#10b981',
+                    'occupied': '#ef4444',
+                    'dirty': '#f59e0b',
+                    'maintenance': '#6b7280'
+                };
+                return colors[status] || '#ffffff';
+            }
+            
+            checkInGuest(roomNumber) {
+                const guestName = prompt(`Check-in to Room ${roomNumber}\n\nEnter guest name:`);
+                if (!guestName) return;
+                
+                const room = this.rooms.find(r => r.number === roomNumber);
+                if (room) {
+                    room.status = 'occupied';
+                    room.guest = guestName;
+                    room.checkIn = new Date().toISOString();
+                    
+                    this.saveToLocal();
+                    this.renderRooms();
+                    this.updateStats();
+                    this.closeModal();
+                    this.showToast(`✅ ${guestName} checked into Room ${roomNumber}`, 'success');
+                    this.logAction('info', `Guest ${guestName} checked into Room ${roomNumber}`);
+                }
+            }
+            
+            checkOutGuest(roomNumber) {
+                const room = this.rooms.find(r => r.number === roomNumber);
+                if (!room || !room.guest) return;
+                
+                if (!confirm(`Check out ${room.guest} from Room ${roomNumber}?`)) return;
+                
+                const guestName = room.guest;
+                room.status = 'dirty';
+                delete room.guest;
+                delete room.checkIn;
+                
+                this.saveToLocal();
+                this.renderRooms();
+                this.updateStats();
+                this.closeModal();
+                this.showToast(`✅ ${guestName} checked out from Room ${roomNumber}`, 'success');
+                this.logAction('info', `Guest ${guestName} checked out from Room ${roomNumber}`);
+            }
+            
+            markClean(roomNumber) {
+                const room = this.rooms.find(r => r.number === roomNumber);
+                if (!room) return;
+                
+                if (!confirm(`Mark Room ${roomNumber} as clean and ready?`)) return;
+                
+                room.status = 'vacant';
+                
+                this.saveToLocal();
+                this.renderRooms();
+                this.updateStats();
+                this.closeModal();
+                this.showToast(`✅ Room ${roomNumber} cleaned and ready!`, 'success');
+                this.logAction('info', `Room ${roomNumber} marked as clean`);
+            }
+            
+            closeModal() {
+                document.getElementById('room-modal').classList.remove('active');
+            }
+            
+            updateStats() {
+                const occupied = this.rooms.filter(r => r.status === 'occupied');
+                const occupancyRate = ((occupied.length / this.rooms.length) * 100).toFixed(1);
+                const monthlyRevenue = occupied.reduce((sum, room) => sum + room.rate, 0);
+                
+                document.getElementById('occupied-count').textContent = occupied.length;
+                document.getElementById('occupancy-rate').textContent = occupancyRate + '%';
+                document.getElementById('revenue-value').textContent = `৳${monthlyRevenue.toLocaleString()}`;
+            }
+            
+            updateConnectionStatus() {
+                const statusDot = document.getElementById('connection-status');
+                const statusText = document.getElementById('connection-text');
+                const syncStatus = document.getElementById('sync-status');
+                
+                if (this.isOnline) {
+                    statusDot.classList.add('online');
+                    statusText.textContent = 'Online';
+                    syncStatus.innerHTML = '<i class="fas fa-cloud"></i><span>Cloud Ready</span>';
+                    syncStatus.className = 'sync-status synced';
+                } else {
+                    statusDot.classList.remove('online');
+                    statusText.textContent = 'Offline';
+                    syncStatus.innerHTML = '<i class="fas fa-save"></i><span>Local Only</span>';
+                    syncStatus.className = 'sync-status';
+                }
+            }
+            
+            // Local Storage
+            saveToLocal() {
+                try {
+                    const data = {
+                        rooms: this.rooms,
+                        lastSaved: new Date().toISOString(),
+                        version: '1.0'
+                    };
+                    localStorage.setItem('hotel-pro-data', JSON.stringify(data));
+                    this.logAction('success', 'Data saved to local storage');
+                } catch (error) {
+                    this.logAction('error', 'Failed to save locally: ' + error.message);
+                }
+            }
+            
+            loadFromLocal() {
+                try {
+                    const data = localStorage.getItem('hotel-pro-data');
+                    if (data) {
+                        const parsed = JSON.parse(data);
+                        if (parsed.rooms && Array.isArray(parsed.rooms)) {
+                            this.rooms = parsed.rooms;
+                            this.logAction('success', 'Data loaded from local storage');
+                        }
+                    }
+                } catch (error) {
+                    this.logAction('error', 'Failed to load locally: ' + error.message);
+                }
+            }
+            
+            // Google Sheets Sync
+            async syncWithGoogle() {
+                if (!this.isOnline) {
+                    this.showToast('Cannot sync while offline', 'error');
+                    return;
+                }
+                
+                const sheetsUrl = this.settings.sheetsUrl;
+                if (!sheetsUrl) {
+                    this.showToast('Google Sheets URL not configured', 'warning');
+                    return;
+                }
+                
+                const syncBtn = document.getElementById('sync-btn');
+                const originalContent = syncBtn.innerHTML;
+                syncBtn.innerHTML = '<div class="spinner"></div> Syncing...';
+                syncBtn.disabled = true;
+                
+                try {
+                    const payload = {
+                        action: 'saveRooms',
+                        data: {
+                            rooms: this.rooms,
+                            hotelName: this.settings.hotelName || 'Grand Palace Hotel',
+                            timestamp: new Date().toISOString()
+                        }
+                    };
+                    
+                    const response = await fetch(sheetsUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.status === 'success') {
+                        this.showToast('✅ Successfully synced to Google Sheets!', 'success');
+                        this.logAction('success', 'Data synced to Google Sheets');
+                    } else {
+                        throw new Error(result.message || 'Sync failed');
+                    }
+                    
+                } catch (error) {
+                    this.showToast('❌ Sync failed: ' + error.message, 'error');
+                    this.logAction('error', 'Sync failed: ' + error.message);
+                } finally {
+                    syncBtn.innerHTML = originalContent;
+                    syncBtn.disabled = false;
+                }
+            }
+            
+            async loadFromGoogle() {
+                if (!this.isOnline) {
+                    this.showToast('Cannot load while offline', 'error');
+                    return;
+                }
+                
+                const sheetsUrl = this.settings.sheetsUrl;
+                if (!sheetsUrl) {
+                    this.showToast('Google Sheets URL not configured', 'warning');
+                    return;
+                }
+                
+                const loadBtn = document.getElementById('load-btn');
+                const originalContent = loadBtn.innerHTML;
+                loadBtn.innerHTML = '<div class="spinner"></div> Loading...';
+                loadBtn.disabled = true;
+                
+                try {
+                    const response = await fetch(sheetsUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'getRooms' })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.status === 'success' && result.data && result.data.rooms) {
+                        this.rooms = result.data.rooms;
+                        this.saveToLocal();
+                        this.renderRooms();
+                        this.updateStats();
+                        this.showToast('✅ Data loaded from Google Sheets!', 'success');
+                        this.logAction('success', 'Data loaded from Google Sheets');
+                    } else {
+                        throw new Error(result.message || 'No data found');
+                    }
+                    
+                } catch (error) {
+                    this.showToast('❌ Load failed: ' + error.message, 'error');
+                    this.logAction('error', 'Load failed: ' + error.message);
+                } finally {
+                    loadBtn.innerHTML = originalContent;
+                    loadBtn.disabled = false;
+                }
+            }
+            
+            // Settings
+            loadSettings() {
+                try {
+                    const settings = localStorage.getItem('hotel-pro-settings');
+                    this.settings = settings ? JSON.parse(settings) : {
+                        sheetsUrl: '',
+                        hotelName: 'Grand Palace Hotel',
+                        syncInterval: 15
+                    };
+                } catch (error) {
+                    this.settings = {};
+                }
+            }
+            
+            loadSettingsUI() {
+                document.getElementById('sheets-url').value = this.settings.sheetsUrl || '';
+                document.getElementById('hotel-name').value = this.settings.hotelName || 'Grand Palace Hotel';
+                document.getElementById('sync-interval').value = this.settings.syncInterval || 15;
+            }
+            
+            saveSettings() {
+                this.settings = {
+                    sheetsUrl: document.getElementById('sheets-url').value,
+                    hotelName: document.getElementById('hotel-name').value,
+                    syncInterval: parseInt(document.getElementById('sync-interval').value)
+                };
+                
+                localStorage.setItem('hotel-pro-settings', JSON.stringify(this.settings));
+                this.showToast('✅ Settings saved!', 'success');
+                this.logAction('success', 'Settings saved');
+                this.setupAutoSync();
+            }
+            
+            setupAutoSync() {
+                if (this.syncInterval) clearInterval(this.syncInterval);
+                
+                const interval = this.settings.syncInterval;
+                if (interval && interval > 0) {
+                    this.syncInterval = setInterval(() => {
+                        if (this.isOnline && this.settings.sheetsUrl) {
+                            this.syncWithGoogle();
+                        }
+                    }, interval * 60 * 1000);
+                    this.logAction('info', `Auto-sync enabled - every ${interval} minutes`);
+                }
+            }
+            
+            async testConnection() {
+                const sheetsUrl = document.getElementById('sheets-url').value;
+                if (!sheetsUrl) {
+                    this.showToast('Please enter Google Sheets URL first', 'warning');
+                    return;
+                }
+                
+                try {
+                    const response = await fetch(sheetsUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'test' })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.status === 'success') {
+                        this.showToast('✅ Connection successful!', 'success');
+                        this.logAction('success', 'Google Sheets connection test passed');
+                    } else {
+                        throw new Error(result.message || 'Test failed');
+                    }
+                    
+                } catch (error) {
+                    this.showToast('❌ Connection test failed: ' + error.message, 'error');
+                    this.logAction('error', 'Connection test failed: ' + error.message);
+                }
+            }
+            
+            exportData() {
+                try {
+                    const data = {
+                        rooms: this.rooms,
+                        settings: this.settings,
+                        exported: new Date().toISOString()
+                    };
+                    
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `hotel-data-${new Date().toISOString().split('T')[0]}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    
+                    this.showToast('✅ Data exported successfully!', 'success');
+                    this.logAction('success', 'Data exported to file');
+                } catch (error) {
+                    this.showToast('❌ Export failed', 'error');
+                }
+            }
+            
+            importData() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = JSON.parse(e.target.result);
+                            
+                            if (data.rooms && Array.isArray(data.rooms)) {
+                                this.rooms = data.rooms;
+                                this.saveToLocal();
+                                this.renderRooms();
+                                this.updateStats();
+                                this.showToast('✅ Data imported successfully!', 'success');
+                                this.logAction('success', 'Data imported from file');
+                            } else {
+                                throw new Error('Invalid file format');
+                            }
+                        } catch (error) {
+                            this.showToast('❌ Import failed: Invalid file', 'error');
+                            this.logAction('error', 'Import failed: Invalid file format');
+                        }
+                    };
+                    reader.readAsText(file);
+                };
+                input.click();
+            }
+            
+            logAction(type, message) {
+                const log = document.getElementById('sync-log');
+                const entry = document.createElement('div');
+                entry.className = `log-entry ${type}`;
+                entry.textContent = `${new Date().toLocaleTimeString()} - ${message}`;
+                log.appendChild(entry);
+                log.scrollTop = log.scrollHeight;
+                
+                // Keep only last 20 entries
+                while (log.children.length > 20) {
+                    log.removeChild(log.firstChild);
+                }
+            }
+            
+            showToast(message, type = 'success') {
+                const toast = document.getElementById('toast');
+                const messageEl = document.getElementById('toast-message');
+                
+                messageEl.textContent = message;
+                toast.className = `toast ${type}`;
+                toast.classList.add('show');
+                
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 3000);
+            }
+        }
+        
+        // Global functions
+        function saveToLocal() {
+            hotelPro.saveToLocal();
+            hotelPro.showToast('💾 Data saved locally!', 'success');
+        }
+        
+        function syncWithGoogle() { hotelPro.syncWithGoogle(); }
+        function loadFromGoogle() { hotelPro.loadFromGoogle(); }
+        function saveSettings() { hotelPro.saveSettings(); }
+        function testConnection() { hotelPro.testConnection(); }
+        function exportData() { hotelPro.exportData(); }
+        function importData() { hotelPro.importData(); }
+        function closeModal() { hotelPro.closeModal(); }
+        
+        // Initialize
+        const hotelPro = new HotelManagementPro();
+        
+        console.log('🏨 Hotel Management Pro - Ready for offline/online operation!');
+    </script>
+</body>
+</html>
